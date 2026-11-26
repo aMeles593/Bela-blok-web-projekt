@@ -904,77 +904,75 @@ export class TwoPlayer {
   }
 
 
-  checkWinner() {
+checkWinner() {
 
-    const player1Score =
-      this.scores[0];
+  // Ako je partija već završena, nemoj je spremati ponovno.
+  if (this.partyFinished) {
+    return;
+  }
 
+  const player1Score = this.scores[0];
+  const player2Score = this.scores[1];
 
-    const player2Score =
-      this.scores[1];
+  const player1Reached = player1Score >= this.targetScore;
+  const player2Reached = player2Score >= this.targetScore;
 
+  let winner = -1;
 
-    const player1Reached =
-      player1Score >= this.targetScore;
+  if (player1Reached && player2Reached) {
 
-
-    const player2Reached =
-      player2Score >= this.targetScore;
-
-
-    let winner = -1;
-
-
-    if (
-      player1Reached &&
-      player2Reached
-    ) {
-
-      if (
-        player1Score >
-        player2Score
-      ) {
-
-        winner = 0;
-
-      }
-
-      else if (
-        player2Score >
-        player1Score
-      ) {
-
-        winner = 1;
-
-      }
-
-    }
-
-    else if (player1Reached) {
-
+    if (player1Score > player2Score) {
       winner = 0;
-
     }
-
-    else if (player2Reached) {
-
+    else if (player2Score > player1Score) {
       winner = 1;
-
-    }
-
-
-    if (winner !== -1) {
-
-      this.partyWins[winner]++;
-
-      this.partyFinished = true;
-
-      this.winnerPlayer = winner;
-
     }
 
   }
+  else if (player1Reached) {
+    winner = 0;
+  }
+  else if (player2Reached) {
+    winner = 1;
+  }
 
+  if (winner !== -1) {
+
+    this.partyWins[winner]++;
+
+    this.partyFinished = true;
+    this.winnerPlayer = winner;
+
+    // Spremi završenu partiju.
+    this.completedParties.push({
+
+      partyNumber: this.partyNumber,
+
+      team1Score: player1Score,
+      team2Score: player2Score,
+
+      winningTeam: winner + 1,
+
+      rounds: this.rounds.map(round => ({
+
+        ...round,
+
+        bids: round.bids.map(bid => ({
+          ...bid
+        }))
+
+      }))
+
+    });
+
+    console.log(
+      'Završena partija:',
+      this.completedParties
+    );
+
+  }
+
+}
 
   startNewParty() {
 
@@ -1046,27 +1044,43 @@ export class TwoPlayer {
 
   }
 
-
-  getCurrentRoundValue(): number {
-
-    return (
-      this.GAME_POINTS +
-      this.getTotalBids()
-    );
-
+getCurrentRoundValue(): number {
+  if (!this.currentRound) {
+    return 0;
   }
 
+  return (
+    (Number(this.currentRound.player1Points) || 0) +
+    (Number(this.currentRound.player2Points) || 0) +
+    this.getTotalBids()
+  );
+}
 
-  getRequiredPoints(): number {
-
-    return (
-      Math.floor(
-        this.getCurrentRoundValue() / 2
-      ) + 1
-    );
-
+getRequiredPoints(): number {
+  if (!this.currentRound) {
+    return 0;
   }
 
+  const callerPlayer = this.getPlayerIndex(this.currentRound.caller);
+
+  if (callerPlayer === 0) {
+    return (
+      (Number(this.currentRound.player2Points) || 0) +
+      (Number(this.currentRound.player2Bids) || 0) +
+      1
+    );
+  }
+
+  if (callerPlayer === 1) {
+    return (
+      (Number(this.currentRound.player1Points) || 0) +
+      (Number(this.currentRound.player1Bids) || 0) +
+      1
+    );
+  }
+
+  return 0;
+}
 
   getPlayer1Preview(): number {
 
@@ -1187,72 +1201,114 @@ export class TwoPlayer {
   }
 
 
-  finishAllGames() {
+finishAllGames() {
 
-    const gameData = {
-
-      targetScore:
-        this.targetScore,
-
-
-      players: [
-
-        {
-          id: this.players[0].id,
-          team: 1
-        },
-
-        {
-          id: this.players[1].id,
-          team: 2
-        }
-
-      ],
-
-
-      parties:
-        this.completedParties
-
-    };
-
-
-    console.log(
-      'Šaljem igru:',
-      gameData
-    );
-
-
-    this.gamesService
-      .saveGame(gameData)
-      .subscribe({
-
-        next: (response) => {
-
-          console.log(
-            'Igra spremljena:',
-            response
-          );
-
-          this.router.navigate(['/']);
-
-        },
-
-
-        error: (error) => {
-
-          console.error(
-            'Greška kod spremanja igre:',
-            error
-          );
-
-          alert(
-            'Greška kod spremanja igre.'
-          );
-
-        }
-
-      });
-
+  if (this.completedParties.length === 0) {
+    alert('Nema završenih partija za spremanje.');
+    return;
   }
+
+  if (!this.partyFinished && this.rounds.length > 0) {
+    alert('Prvo završite trenutnu partiju.');
+    return;
+  }
+
+  const gameData = {
+
+    targetScore: this.targetScore,
+
+    players: this.players.map((player, index) => ({
+      id: player.id,
+      team: index + 1
+    })),
+
+    parties: this.completedParties.map(party => ({
+
+      partyNumber: party.partyNumber,
+
+      team1Score: party.team1Score,
+      team2Score: party.team2Score,
+
+      winningTeam: party.winningTeam,
+
+      rounds: party.rounds.map((round: Round) => ({
+
+        number: round.number,
+
+        callerId:
+          this.players.find(
+            player => player.username === round.caller
+          )?.id ?? null,
+
+        trump: round.trump,
+
+        team1Points: round.player1Points,
+        team2Points: round.player2Points,
+
+        team1Bids: round.player1Bids,
+        team2Bids: round.player2Bids,
+
+        team1Total: round.player1Total,
+        team2Total: round.player2Total,
+
+        failed: round.failed,
+
+        stiglja: round.stiglja,
+
+        stigljaTeam:
+          round.stigljaPlayer === -1
+            ? null
+            : round.stigljaPlayer + 1,
+
+        bids: round.bids.map(bid => ({
+
+          playerId:
+            this.players.find(
+              player => player.username === bid.player
+            )?.id ?? null,
+
+          points: Number(bid.points) || 0
+
+        }))
+
+      }))
+
+    }))
+
+  };
+
+  console.log(
+    'Šaljem igru:',
+    JSON.stringify(gameData, null, 2)
+  );
+
+  this.gamesService.saveGame(gameData).subscribe({
+
+    next: (response) => {
+
+      console.log(
+        'Igra spremljena:',
+        response
+      );
+
+      this.router.navigate(['/']);
+
+    },
+
+    error: (error) => {
+
+      console.error(
+        'Greška kod spremanja igre:',
+        error
+      );
+
+      alert('Greška kod spremanja igre.');
+
+    }
+
+  });
+
+}
+
 
 }

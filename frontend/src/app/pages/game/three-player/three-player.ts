@@ -1,7 +1,8 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
+import { Router } from '@angular/router';
+import { GamesService } from '../../../services/games';
 interface GamePlayer {
   id: number;
   username: string;
@@ -52,6 +53,8 @@ interface Round {
 })
 export class ThreePlayer {
 
+  private router = inject(Router);
+  private gamesService = inject(GamesService);
   @Input() players: GamePlayer[] = [];
 
   @Input() targetScore = 701;
@@ -565,65 +568,85 @@ export class ThreePlayer {
   // PROVJERA POBJEDNIKA PARTIJE
   // --------------------------------------------------
 
-  checkWinner(): void {
+checkWinner(): void {
 
-    // Pronađi igrača koji je dosegnuo ciljani rezultat
-    const winnerIndex = this.scores.findIndex(
-      score => score >= this.targetScore
-    );
-
-    // Nitko još nije dosegnuo cilj
-    if (winnerIndex === -1) {
-      return;
-    }
-
-    // Partija je završena
-    this.partyFinished = true;
-
-    // Zapamti pobjednika
-    this.winnerPlayer = winnerIndex;
-
-    // Dodaj pobjedu tom igraču
-    this.partyWins[winnerIndex]++;
-
+  // Sprječava višestruko spremanje iste partije.
+  if (this.partyFinished) {
+    return;
   }
+
+  const winnerIndex = this.scores.findIndex(
+    score => score >= this.targetScore
+  );
+
+  if (winnerIndex === -1) {
+    return;
+  }
+
+  this.partyFinished = true;
+
+  this.winnerPlayer = winnerIndex;
+
+  this.partyWins[winnerIndex]++;
+
+  // Spremi završenu partiju.
+  this.completedParties.push({
+
+    partyNumber: this.partyNumber,
+
+    team1Score: this.scores[0],
+    team2Score: this.scores[1],
+    team3Score: this.scores[2],
+
+    winningTeam: winnerIndex + 1,
+
+    rounds: this.rounds.map(round => ({
+
+      ...round,
+
+      bids: round.bids.map(bid => ({
+        ...bid
+      }))
+
+    }))
+
+  });
+
+  console.log(
+    'Završena partija:',
+    this.completedParties
+  );
+
+}
+
 
 
   // --------------------------------------------------
   // NOVA PARTIJA
   // --------------------------------------------------
 
-  startNewParty(): void {
+startNewParty(): void {
 
-    if (!this.partyFinished) {
-      return;
-    }
-
-    this.completedParties.push({
-      partyNumber: this.partyNumber,
-      scores: [...this.scores],
-      winnerPlayer: this.winnerPlayer,
-      rounds: JSON.parse(
-        JSON.stringify(this.rounds)
-      )
-    });
-
-
-    this.partyNumber++;
-
-    this.rounds = [];
-
-    this.scores = [0, 0, 0];
-
-    this.currentRound = null;
-
-    this.editingRoundIndex = null;
-
-    this.partyFinished = false;
-
-    this.winnerPlayer = -1;
-
+  if (!this.partyFinished) {
+    return;
   }
+
+  this.partyNumber++;
+
+  this.rounds = [];
+
+  this.scores = [0, 0, 0];
+
+  this.currentRound = null;
+
+  this.editingRoundIndex = null;
+
+  this.partyFinished = false;
+
+  this.winnerPlayer = -1;
+
+}
+
 
 
   // --------------------------------------------------
@@ -796,14 +819,119 @@ export class ThreePlayer {
 
   }
 
+finishAllGames(): void {
 
-  finishAllGames(): void {
-
-    console.log(
-      'ZAVRŠENA IGRA',
-      this.completedParties
-    );
-
+  if (this.completedParties.length === 0) {
+    alert('Nema završenih partija za spremanje.');
+    return;
   }
+
+  if (!this.partyFinished && this.rounds.length > 0) {
+    alert('Prvo završite trenutnu partiju.');
+    return;
+  }
+
+  const gameData = {
+
+    targetScore: this.targetScore,
+
+    // Svaki igrač ima svoju ekipu.
+    players: this.players.map((player, index) => ({
+      id: player.id,
+      team: index + 1
+    })),
+
+    parties: this.completedParties.map(party => ({
+
+      partyNumber: party.partyNumber,
+
+      team1Score: party.team1Score,
+      team2Score: party.team2Score,
+      team3Score: party.team3Score,
+
+      winningTeam: party.winningTeam,
+
+      rounds: party.rounds.map((round: Round) => ({
+
+        number: round.number,
+
+        callerId:
+          this.players.find(
+            player => player.username === round.caller
+          )?.id ?? null,
+
+        trump: round.trump,
+
+        team1Points: round.player1Points,
+        team2Points: round.player2Points,
+        team3Points: round.player3Points,
+
+        team1Bids: round.player1Bids,
+        team2Bids: round.player2Bids,
+        team3Bids: round.player3Bids,
+
+        team1Total: round.player1Total,
+        team2Total: round.player2Total,
+        team3Total: round.player3Total,
+
+        failed: round.failed,
+
+        stiglja: round.stiglja,
+
+        stigljaTeam:
+          round.stigljaPlayer === -1
+            ? null
+            : round.stigljaPlayer + 1,
+
+        bids: round.bids.map(bid => ({
+
+          playerId:
+            this.players.find(
+              player => player.username === bid.player
+            )?.id ?? null,
+
+          points: Number(bid.points) || 0
+
+        }))
+
+      }))
+
+    }))
+
+  };
+
+  console.log(
+    'Šaljem igru:',
+    JSON.stringify(gameData, null, 2)
+  );
+
+  this.gamesService.saveGame(gameData).subscribe({
+
+    next: (response) => {
+
+      console.log(
+        'Igra uspješno spremljena:',
+        response
+      );
+
+      this.router.navigate(['/']);
+
+    },
+
+    error: (error) => {
+
+      console.error(
+        'Greška kod spremanja igre:',
+        error
+      );
+
+      alert('Greška kod spremanja igre.');
+
+    }
+
+  });
+
+}
+
 
 }
