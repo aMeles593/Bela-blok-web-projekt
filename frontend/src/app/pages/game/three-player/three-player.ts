@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { GamesService } from '../../../services/games';
 interface GamePlayer {
-  id: number;
+  id: number | null;
   username: string;
 }
 
@@ -835,9 +835,11 @@ finishAllGames(): void {
 
     targetScore: this.targetScore,
 
-    // Svaki igrač ima svoju ekipu.
+    // Registrirani igrači imaju ID,
+    // a gosti imaju id: null i svoje ime.
     players: this.players.map((player, index) => ({
       id: player.id,
+      guestName: player.id === null ? player.username : null,
       team: index + 1
     })),
 
@@ -851,50 +853,72 @@ finishAllGames(): void {
 
       winningTeam: party.winningTeam,
 
-      rounds: party.rounds.map((round: Round) => ({
+      rounds: party.rounds.map((round: Round) => {
 
-        number: round.number,
+        const caller = this.players.find(
+          player => player.username === round.caller
+        );
 
-        callerId:
-          this.players.find(
-            player => player.username === round.caller
-          )?.id ?? null,
+        return {
 
-        trump: round.trump,
+          number: round.number,
 
-        team1Points: round.player1Points,
-        team2Points: round.player2Points,
-        team3Points: round.player3Points,
+          // Pozivatelj može biti registrirani igrač ili gost.
+          callerId: caller?.id ?? null,
 
-        team1Bids: round.player1Bids,
-        team2Bids: round.player2Bids,
-        team3Bids: round.player3Bids,
+          callerGuestName:
+            caller?.id === null
+              ? caller.username
+              : null,
 
-        team1Total: round.player1Total,
-        team2Total: round.player2Total,
-        team3Total: round.player3Total,
+          trump: round.trump,
 
-        failed: round.failed,
+          team1Points: round.player1Points,
+          team2Points: round.player2Points,
+          team3Points: round.player3Points,
 
-        stiglja: round.stiglja,
+          team1Bids: round.player1Bids,
+          team2Bids: round.player2Bids,
+          team3Bids: round.player3Bids,
 
-        stigljaTeam:
-          round.stigljaPlayer === -1
-            ? null
-            : round.stigljaPlayer + 1,
+          team1Total: round.player1Total,
+          team2Total: round.player2Total,
+          team3Total: round.player3Total,
 
-        bids: round.bids.map(bid => ({
+          failed: round.failed,
 
-          playerId:
-            this.players.find(
+          stiglja: round.stiglja,
+
+          stigljaTeam:
+            round.stigljaPlayer === -1
+              ? null
+              : round.stigljaPlayer + 1,
+
+          // Zvanja registriranih igrača i gostiju.
+          bids: round.bids.map(bid => {
+
+            const biddingPlayer = this.players.find(
               player => player.username === bid.player
-            )?.id ?? null,
+            );
 
-          points: Number(bid.points) || 0
+            return {
 
-        }))
+              playerId: biddingPlayer?.id ?? null,
 
-      }))
+              guestName:
+                biddingPlayer?.id === null
+                  ? biddingPlayer.username
+                  : null,
+
+              points: Number(bid.points) || 0
+
+            };
+
+          })
+
+        };
+
+      })
 
     }))
 
@@ -932,6 +956,7 @@ finishAllGames(): void {
   });
 
 }
+
 
 
 }

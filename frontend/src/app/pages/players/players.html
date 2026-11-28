@@ -1,3 +1,4 @@
+
 <div class="players-page">
 
   <div class="players-container">
@@ -5,7 +6,7 @@
     <h1>Nova igra</h1>
 
     <p class="subtitle">
-      Odaberite igrače koji sudjeluju u igri.
+      Odaberite registrirane igrače ili unesite goste.
     </p>
 
     <div class="player-list">
@@ -18,60 +19,119 @@
             Igrač {{ player.id + 1 }}
           </label>
 
-          @if (player.selectedId === null) {
 
-            <input
-              type="text"
-              placeholder="Pretraži korisničko ime..."
-              [value]="player.search"
-              (input)="onSearchInput(player.id, $event)"
-            />
+          <!-- ODABIR VRSTE IGRAČA -->
 
-            @if (player.search.trim()) {
+          <div class="player-mode">
 
-              <div class="suggestions">
+            <button
+              type="button"
+              [class.active]="player.mode === 'registered'"
+              (click)="setPlayerMode(player.id, 'registered')"
+            >
+              Registrirani igrač
+            </button>
 
-                @for (
-                  user of getAvailableUsers(player.id);
-                  track user.id
-                ) {
+            <button
+              type="button"
+              [class.active]="player.mode === 'guest'"
+              (click)="setPlayerMode(player.id, 'guest')"
+            >
+              Gost
+            </button>
 
-                  <button
-                    type="button"
-                    class="suggestion"
-                    (click)="selectPlayer(player.id, user)"
-                  >
-                    {{ user.username }}
-                  </button>
+          </div>
 
-                }
 
-                @if (
-                  getAvailableUsers(player.id).length === 0
-                ) {
+          <!-- REGISTRIRANI IGRAČ -->
 
-                  <div class="no-results">
-                    Nema pronađenih korisnika.
-                  </div>
+          @if (player.mode === 'registered') {
 
-                }
+            @if (player.selectedId === null) {
+
+              <input
+                type="text"
+                placeholder="Pretraži korisničko ime..."
+                [value]="player.search"
+                (input)="onSearchInput(player.id, $event)"
+              />
+
+
+              @if (player.search.trim()) {
+
+                <div class="suggestions">
+
+                  @for (
+                    user of getAvailableUsers(player.id);
+                    track user.id
+                  ) {
+
+                    <button
+                      type="button"
+                      class="suggestion"
+                      (click)="selectPlayer(player.id, user)"
+                    >
+                      {{ user.username }}
+                    </button>
+
+                  }
+
+
+                  @if (
+                    getAvailableUsers(player.id).length === 0
+                  ) {
+
+                    <div class="no-results">
+                      Nema pronađenih korisnika.
+                    </div>
+
+                  }
+
+                </div>
+
+              }
+
+            } @else {
+
+              <div class="selected-player">
+
+                <span>
+                  {{ player.search }}
+                </span>
+
+                <button
+                  type="button"
+                  class="remove-player"
+                  (click)="removePlayer(player.id)"
+                >
+                  ✕
+                </button>
 
               </div>
 
             }
 
-          } @else {
+          }
 
-            <div class="selected-player">
 
-              <span>
-                {{ player.search }}
-              </span>
+          <!-- GOST -->
+
+          @if (player.mode === 'guest') {
+
+            <div class="guest-input">
+
+              <input
+                type="text"
+                placeholder="Unesite ime i prezime gosta..."
+                [(ngModel)]="player.guestName"
+                maxlength="60"
+              />
 
               <button
                 type="button"
                 class="remove-player"
                 (click)="removePlayer(player.id)"
+                title="Očisti unos"
               >
                 ✕
               </button>
@@ -86,10 +146,14 @@
 
     </div>
 
+
+    <!-- POKRETANJE IGRE -->
+
     <button
+      type="button"
       class="start-button"
       (click)="startGame()"
-      [disabled]="players.some(player => player.selectedId === null)"
+      [disabled]="!players.every(player => isPlayerReady(player))"
     >
       ZAPOČNI IGRU
     </button>

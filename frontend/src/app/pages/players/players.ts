@@ -25,10 +25,15 @@ interface User {
 }
 
 
+type PlayerMode = 'registered' | 'guest';
+
+
 interface PlayerSlot {
   id: number;
+  mode: PlayerMode;
   search: string;
   selectedId: number | null;
+  guestName: string;
 }
 
 
@@ -48,37 +53,11 @@ export class Players implements OnInit {
   private authService = inject(AuthService);
 
 
-  /*
-    Broj igrača koji smo odabrali
-    na početnoj stranici.
-  */
-
   playerCount = 0;
-
-
-  /*
-    Cilj igre:
-    501, 701 ili 1001.
-  */
 
   targetScore = 0;
 
-
-  /*
-    Svi registrirani korisnici.
-  */
-
   users: User[] = [];
-
-
-  /*
-    Mjesta za igrače.
-
-    Svaki igrač ima:
-    - id
-    - tekst pretrage
-    - odabranog korisnika
-  */
 
   players: PlayerSlot[] = [];
 
@@ -87,20 +66,8 @@ export class Players implements OnInit {
 
     this.route.queryParams.subscribe(params => {
 
-      /*
-        Dohvaćamo broj igrača.
-
-        Primjer:
-        ?count=4&target=701
-      */
-
       this.playerCount =
         Number(params['count']) || 0;
-
-
-      /*
-        Dohvaćamo cilj igre.
-      */
 
       this.targetScore =
         Number(params['target']) || 0;
@@ -117,11 +84,6 @@ export class Players implements OnInit {
       );
 
 
-      /*
-        Ako je broj igrača ispravan,
-        napravimo toliko mjesta.
-      */
-
       this.players =
         Array.from(
           { length: this.playerCount },
@@ -129,17 +91,17 @@ export class Players implements OnInit {
 
             id: index,
 
+            mode: 'registered' as PlayerMode,
+
             search: '',
 
-            selectedId: null
+            selectedId: null,
+
+            guestName: ''
 
           })
         );
 
-
-      /*
-        Dohvaćamo registrirane korisnike.
-      */
 
       this.loadUsers();
 
@@ -149,7 +111,7 @@ export class Players implements OnInit {
 
 
   /*
-    Dohvaćanje korisnika iz baze.
+    Dohvaćanje registriranih korisnika.
   */
 
   loadUsers() {
@@ -161,15 +123,13 @@ export class Players implements OnInit {
         next: (users) => {
 
           this.users =
-            users.map(
-              (user: any) => ({
+            users.map((user: any) => ({
 
-                id: Number(user.id),
+              id: Number(user.id),
 
-                username: user.username
+              username: user.username
 
-              })
-            );
+            }));
 
 
           console.log(
@@ -187,6 +147,13 @@ export class Players implements OnInit {
             error
           );
 
+          /*
+            Ako dohvaćanje korisnika ne uspije,
+            igrači i dalje mogu igrati kao gosti.
+          */
+
+          this.users = [];
+
         }
 
       });
@@ -195,8 +162,38 @@ export class Players implements OnInit {
 
 
   /*
-    Poziva se svaki put kada
-    korisnik nešto upiše u input.
+    Promjena načina unosa igrača.
+  */
+
+  setPlayerMode(
+    playerId: number,
+    mode: PlayerMode
+  ) {
+
+    const player =
+      this.players.find(
+        p => p.id === playerId
+      );
+
+
+    if (!player) {
+      return;
+    }
+
+
+    player.mode = mode;
+
+    player.search = '';
+
+    player.selectedId = null;
+
+    player.guestName = '';
+
+  }
+
+
+  /*
+    Unos/pretraga registriranog korisnika.
   */
 
   onSearchInput(
@@ -219,24 +216,10 @@ export class Players implements OnInit {
     }
 
 
-    /*
-      Spremamo tekst samo za
-      TOG igrača.
-    */
-
-    player.search =
-      input.value;
+    player.search = input.value;
 
 
-    /*
-      Ako je korisnik promijenio
-      već odabrano ime, poništavamo
-      stari odabir.
-    */
-
-    if (
-      player.selectedId !== null
-    ) {
+    if (player.selectedId !== null) {
 
       const selectedUser =
         this.users.find(
@@ -247,8 +230,7 @@ export class Players implements OnInit {
 
       if (
         !selectedUser ||
-        selectedUser.username !==
-        player.search
+        selectedUser.username !== player.search
       ) {
 
         player.selectedId = null;
@@ -261,8 +243,7 @@ export class Players implements OnInit {
 
 
   /*
-    Dohvaća korisnike koji odgovaraju
-    tekstu koji je igrač upisao.
+    Dohvaćanje dostupnih registriranih korisnika.
   */
 
   getAvailableUsers(
@@ -291,11 +272,6 @@ export class Players implements OnInit {
     }
 
 
-    /*
-      Korisnici koji su već odabrani
-      kod drugih igrača.
-    */
-
     const selectedIds =
       this.players
         .filter(
@@ -304,15 +280,9 @@ export class Players implements OnInit {
             p.selectedId !== null
         )
         .map(
-          p =>
-            p.selectedId
+          p => p.selectedId
         );
 
-
-    /*
-      Filtriramo prema usernameu
-      i izbacujemo već odabrane.
-    */
 
     return this.users
       .filter(user =>
@@ -329,7 +299,7 @@ export class Players implements OnInit {
 
 
   /*
-    Odabir korisnika iz prijedloga.
+    Odabir registriranog igrača.
   */
 
   selectPlayer(
@@ -348,11 +318,6 @@ export class Players implements OnInit {
     }
 
 
-    /*
-      Provjeravamo je li korisnik
-      već odabran kod drugog igrača.
-    */
-
     const alreadySelected =
       this.players.some(
         p =>
@@ -362,30 +327,68 @@ export class Players implements OnInit {
 
 
     if (alreadySelected) {
-
       return;
+    }
+
+
+    player.mode = 'registered';
+
+    player.selectedId = user.id;
+
+    player.search = user.username;
+
+    player.guestName = '';
+
+
+    console.log(
+      'ODABRAN REGISTRIRANI IGRAČ:',
+      playerId,
+      user.username
+    );
+
+  }
+
+
+  /*
+    Dohvaćanje imena igrača.
+  */
+
+  getPlayerName(
+    player: PlayerSlot
+  ): string {
+
+    if (player.mode === 'guest') {
+      return player.guestName.trim();
+    }
+
+
+    const user =
+      this.users.find(
+        u => u.id === player.selectedId
+      );
+
+
+    return user?.username ?? '';
+
+  }
+
+
+  /*
+    Provjera je li igrač odabran.
+  */
+
+  isPlayerReady(
+    player: PlayerSlot
+  ): boolean {
+
+    if (player.mode === 'guest') {
+
+      return player.guestName.trim().length > 0;
 
     }
 
 
-    /*
-      Spremamo korisnika na
-      TOČNO mjesto tog igrača.
-    */
-
-    player.selectedId =
-      user.id;
-
-
-    player.search =
-      user.username;
-
-
-    console.log(
-      'ODABRAN IGRAČ:',
-      playerId,
-      user.username
-    );
+    return player.selectedId !== null;
 
   }
 
@@ -409,12 +412,13 @@ export class Players implements OnInit {
     }
 
 
-    player.selectedId =
-      null;
+    player.mode = 'registered';
 
+    player.selectedId = null;
 
-    player.search =
-      '';
+    player.search = '';
+
+    player.guestName = '';
 
   }
 
@@ -426,21 +430,19 @@ export class Players implements OnInit {
   startGame() {
 
     /*
-      Provjeravamo jesu li svi igrači
-      odabrani.
+      Provjera jesu li svi igrači odabrani.
     */
 
     const allSelected =
       this.players.every(
-        player =>
-          player.selectedId !== null
+        player => this.isPlayerReady(player)
       );
 
 
     if (!allSelected) {
 
       alert(
-        'Odaberite sve igrače prije početka igre.'
+        'Odaberite registriranog igrača ili unesite ime svakog gosta.'
       );
 
       return;
@@ -449,7 +451,7 @@ export class Players implements OnInit {
 
 
     /*
-      Provjeravamo cilj igre.
+      Provjera cilja igre.
     */
 
     if (
@@ -468,20 +470,81 @@ export class Players implements OnInit {
 
 
     /*
-      Uzimamo ID-eve igrača
-      redoslijedom kojim su odabrani.
+      Provjera jedinstvenosti imena.
+      Imena se uspoređuju bez obzira na velika
+      i mala slova.
     */
 
-    const playerIds =
+    const playerNames =
       this.players.map(
         player =>
-          player.selectedId!
+          this.getPlayerName(player)
+            .toLowerCase()
+            .trim()
       );
+
+
+    const uniqueNames =
+      new Set(playerNames);
+
+
+    if (uniqueNames.size !== playerNames.length) {
+
+      alert(
+        'Svaki igrač mora imati različito ime. Provjerite odabrane igrače.'
+      );
+
+      return;
+
+    }
+
+
+    /*
+      Pripremamo podatke za Game komponentu.
+
+      Registrirani igrač:
+      { id: 5, username: 'Ivan' }
+
+      Gost:
+      { id: null, username: 'Marko' }
+    */
+
+    const selectedPlayers =
+      this.players.map(player => {
+
+        if (player.mode === 'guest') {
+
+          return {
+
+            id: null,
+
+            username: player.guestName.trim()
+
+          };
+
+        }
+
+
+        const user =
+          this.users.find(
+            u => u.id === player.selectedId
+          );
+
+
+        return {
+
+          id: player.selectedId,
+
+          username: user?.username ?? ''
+
+        };
+
+      });
 
 
     console.log(
       'ODABRANI IGRAČI:',
-      playerIds
+      selectedPlayers
     );
 
 
@@ -492,7 +555,9 @@ export class Players implements OnInit {
 
 
     /*
-      Šaljemo sve prema Game komponenti.
+      Podatke šaljemo kao JSON.
+      Tako možemo prenijeti i registrirane
+      igrače i goste.
     */
 
     this.router.navigate(
@@ -501,7 +566,7 @@ export class Players implements OnInit {
         queryParams: {
 
           players:
-            playerIds.join(','),
+            JSON.stringify(selectedPlayers),
 
           target:
             this.targetScore

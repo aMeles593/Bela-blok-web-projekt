@@ -1,14 +1,11 @@
 
 import {
   Component,
-  ChangeDetectorRef,
   inject,
   OnInit
 } from '@angular/core';
 
 import { ActivatedRoute } from '@angular/router';
-
-import { AuthService } from '../../services/auth';
 
 import { FourPlayer } from './four-player/four-player';
 import { TwoPlayer } from './two-player/two-player';
@@ -16,7 +13,7 @@ import { ThreePlayer } from './three-player/three-player';
 
 
 interface GamePlayer {
-  id: number;
+  id: number | null;
   username: string;
 }
 
@@ -32,11 +29,6 @@ export class Game implements OnInit {
 
   private route = inject(ActivatedRoute);
 
-  private authService = inject(AuthService);
-
-  private cdr = inject(ChangeDetectorRef);
-
-
   players: GamePlayer[] = [];
 
   targetScore = 0;
@@ -46,17 +38,7 @@ export class Game implements OnInit {
 
     this.route.queryParams.subscribe(params => {
 
-      const playersParam =
-        params['players'];
-
-      /*
-        Dohvaćamo cilj igre.
-
-        Primjeri:
-        501
-        701
-        1001
-      */
+      const playersParam = params['players'];
 
       this.targetScore =
         Number(params['target']) || 0;
@@ -80,104 +62,103 @@ export class Game implements OnInit {
 
 
       /*
-        Pretvaramo ID-eve iz URL-a
-        u niz brojeva.
+        Parsiramo JSON koji dolazi iz
+        komponente Players.
+
+        Registrirani igrač:
+        { id: 5, username: 'Ivan' }
+
+        Gost:
+        { id: null, username: 'Marko' }
       */
 
-      const playerIds: number[] =
-        playersParam
-          .split(',')
-          .map(
-            (id: string) => Number(id)
-          )
-          .filter(
-            (id: number) => !isNaN(id)
+      try {
+
+        const parsedPlayers: unknown =
+          JSON.parse(playersParam);
+
+
+        if (!Array.isArray(parsedPlayers)) {
+
+          console.error(
+            'Neispravan format igrača.'
+          );
+
+          return;
+
+        }
+
+
+        const validPlayers =
+          parsedPlayers.every(player =>
+            player !== null &&
+            typeof player === 'object' &&
+            'id' in player &&
+            'username' in player &&
+            (
+              player.id === null ||
+              (
+                typeof player.id === 'number' &&
+                Number.isInteger(player.id) &&
+                player.id > 0
+              )
+            ) &&
+            typeof player.username === 'string' &&
+            player.username.trim().length > 0
           );
 
 
-      console.log(
-        'ID-EVI IGRAČA:',
-        playerIds
-      );
+        if (!validPlayers) {
+
+          console.error(
+            'Podaci o igračima nisu ispravni.'
+          );
+
+          return;
+
+        }
 
 
-      /*
-        Dohvaćamo korisnike iz baze.
-      */
-
-      this.authService
-        .getUsers()
-        .subscribe({
-
-          next: (users) => {
-
-            /*
-              Prema ID-evima iz URL-a
-              pronalazimo korisnike.
-            */
-
-            this.players =
-              playerIds
-                .map(id => {
-
-                  const user =
-                    users.find(
-                      (user: any) =>
-                        Number(user.id) === id
-                    );
+        this.players =
+          parsedPlayers.map(player => ({
+            id: player.id,
+            username: player.username.trim()
+          }));
 
 
-                  if (!user) {
-                    return null;
-                  }
+        if (
+          ![2, 3, 4].includes(this.players.length)
+        ) {
+
+          console.error(
+            'Broj igrača mora biti 2, 3 ili 4.'
+          );
+
+          this.players = [];
+
+          return;
+
+        }
 
 
-                  return {
-                    id: Number(user.id),
-                    username: user.username
-                  };
+        console.log(
+          'IGRAČI:',
+          this.players
+        );
 
-                })
-                .filter(
-                  (
-                    player
-                  ): player is GamePlayer =>
-                    player !== null
-                );
+        console.log(
+          'BROJ IGRAČA:',
+          this.players.length
+        );
 
+      } catch (error) {
 
-            console.log(
-              'IGRAČI:',
-              this.players
-            );
+        console.error(
+          'Greška kod učitavanja igrača:',
+          error
+        );
 
-            console.log(
-              'BROJ IGRAČA:',
-              this.players.length
-            );
-
-
-            /*
-              Ručno osvježavanje prikaza.
-              Ostavljamo ga zasad jer ti je
-              ranije rješavao problem s prikazom.
-            */
-
-            this.cdr.detectChanges();
-
-          },
-
-
-          error: (error) => {
-
-            console.error(
-              'Greška kod dohvaćanja igrača:',
-              error
-            );
-
-          }
-
-        });
+      }
 
     });
 

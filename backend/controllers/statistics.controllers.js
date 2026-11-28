@@ -1,3 +1,4 @@
+
 const pool = require('../db');
 
 const getStatistics = async (req, res) => {
@@ -22,15 +23,12 @@ const getStatistics = async (req, res) => {
           g.team3_party_wins,
 
           CASE
-
             -- 2 ili 4 igrača
             WHEN g.player_count IN (2, 4)
               AND (
                 (gp.team = 1
                   AND g.team1_party_wins > g.team2_party_wins)
-
                 OR
-
                 (gp.team = 2
                   AND g.team2_party_wins > g.team1_party_wins)
               )
@@ -42,15 +40,11 @@ const getStatistics = async (req, res) => {
                 (gp.team = 1
                   AND g.team1_party_wins > g.team2_party_wins
                   AND g.team1_party_wins > g.team3_party_wins)
-
                 OR
-
                 (gp.team = 2
                   AND g.team2_party_wins > g.team1_party_wins
                   AND g.team2_party_wins > g.team3_party_wins)
-
                 OR
-
                 (gp.team = 3
                   AND g.team3_party_wins > g.team1_party_wins
                   AND g.team3_party_wins > g.team2_party_wins)
@@ -61,15 +55,12 @@ const getStatistics = async (req, res) => {
           END AS game_won,
 
           CASE
-
             -- 2 ili 4 igrača
             WHEN g.player_count IN (2, 4)
               AND (
                 (gp.team = 1
                   AND g.team1_party_wins < g.team2_party_wins)
-
                 OR
-
                 (gp.team = 2
                   AND g.team2_party_wins < g.team1_party_wins)
               )
@@ -83,17 +74,13 @@ const getStatistics = async (req, res) => {
                     g.team2_party_wins,
                     g.team3_party_wins
                   ))
-
                 OR
-
                 (gp.team = 2
                   AND g.team2_party_wins < GREATEST(
                     g.team1_party_wins,
                     g.team3_party_wins
                   ))
-
                 OR
-
                 (gp.team = 3
                   AND g.team3_party_wins < GREATEST(
                     g.team1_party_wins,
@@ -109,6 +96,8 @@ const getStatistics = async (req, res) => {
 
         INNER JOIN games g
           ON g.id = gp.game_id
+
+        WHERE gp.user_id IS NOT NULL
       )
 
       SELECT
@@ -223,6 +212,8 @@ const getStatistics = async (req, res) => {
       INNER JOIN parties p
         ON p.game_id = g.id
 
+      WHERE gp.user_id IS NOT NULL
+
       GROUP BY gp.user_id
     `);
 
@@ -248,7 +239,6 @@ const getStatistics = async (req, res) => {
           r.stiglja_team,
 
           CASE
-
             WHEN gp.team = 1
               THEN r.team1_total
 
@@ -259,7 +249,6 @@ const getStatistics = async (req, res) => {
               THEN r.team3_total
 
             ELSE 0
-
           END AS player_points
 
         FROM game_players gp
@@ -272,10 +261,11 @@ const getStatistics = async (req, res) => {
 
         INNER JOIN rounds r
           ON r.party_id = p.id
+
+        WHERE gp.user_id IS NOT NULL
       )
 
       SELECT
-
         user_id,
 
         COUNT(round_id) AS rounds_played,
@@ -472,6 +462,8 @@ const getStatistics = async (req, res) => {
 
       INNER JOIN games g
         ON g.id = p.game_id
+
+      WHERE rb.user_id IS NOT NULL
 
       GROUP BY rb.user_id
     `);

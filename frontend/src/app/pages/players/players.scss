@@ -1,13 +1,11 @@
+
 .players-page {
   min-height: 100vh;
-
   display: flex;
   justify-content: center;
   align-items: center;
-
   background: #123524;
   color: white;
-
   padding: 40px 20px;
   box-sizing: border-box;
 }
@@ -19,33 +17,26 @@
 
 h1 {
   margin: 0;
-
   text-align: center;
-
   font-size: 48px;
 }
 
 .subtitle {
   margin: 15px 0 35px;
-
   text-align: center;
-
   opacity: 0.85;
 }
 
 .player-list {
   display: flex;
   flex-direction: column;
-
   gap: 20px;
 }
 
 .player {
   position: relative;
-
   display: flex;
   flex-direction: column;
-
   gap: 8px;
 }
 
@@ -56,147 +47,263 @@ h1 {
 .player input {
   width: 100%;
   box-sizing: border-box;
-
   padding: 15px;
-
-  border: none;
+  border: 2px solid transparent;
   border-radius: 10px;
-
   font-size: 16px;
-
   outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .player input:focus {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
+  border-color: #a7d7b8;
+  box-shadow: 0 0 0 3px rgba(167, 215, 184, 0.2);
 }
-
 
 /* Rezultati pretrage */
 
 .suggestions {
   position: absolute;
-
   top: 100%;
   left: 0;
   right: 0;
-
   background: white;
-
   border-radius: 0 0 10px 10px;
-
   overflow: hidden;
-
   z-index: 10;
-
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 }
 
 .suggestion {
   display: block;
-
   width: 100%;
-
   padding: 13px 15px;
-
   border: none;
-
   background: white;
-
   color: #123524;
-
   text-align: left;
-
   font-size: 16px;
-
   cursor: pointer;
+  transition: background 0.2s, padding-left 0.2s;
 }
 
 .suggestion:hover {
-  background: #eeeeee;
+  background: #e8f2eb;
+  padding-left: 20px;
 }
-
 
 /* Nema rezultata */
 
 .no-results {
   padding: 13px 15px;
-
   color: #777;
-
   font-size: 15px;
 }
-
 
 /* Odabrani igrač */
 
 .selected-player {
   width: 100%;
   box-sizing: border-box;
-
   display: flex;
   justify-content: space-between;
   align-items: center;
-
   padding: 15px;
-
   background: white;
-
   color: #123524;
-
   border-radius: 10px;
-
   font-size: 16px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
 }
 
 .remove-player {
   border: none;
-
-  background: transparent;
-
-  color: #123524;
-
+  background: #f1f5f2;
+  color: #a83232;
   font-size: 18px;
-
+  font-weight: bold;
   cursor: pointer;
-
-  padding: 0;
+  padding: 5px 10px;
+  border-radius: 7px;
+  transition: background 0.2s, transform 0.2s;
 }
 
 .remove-player:hover {
-  opacity: 0.6;
+  background: #ffe2e2;
+  transform: scale(1.08);
 }
 
+/* Gumbi za odabir vrste igrača */
 
-/* Gumb */
+.player button {
+  transition: all 0.2s ease;
+}
+
+/* Glavni gumb */
 
 .start-button {
   width: 100%;
-
   margin-top: 35px;
-
   padding: 16px;
+  border: 2px solid white;
+  border-radius: 12px;
+  background: white;
+  color: #123524;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.start-button:hover:not(:disabled) {
+  background: #dcefe2;
+  border-color: #dcefe2;
+  transform: translateY(-3px);
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.25);
+}
+
+.start-button:active:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.start-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+
+/* Odabir vrste igrača */
+
+.player-mode {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.player-mode button {
+  flex: 1;
+  padding: 11px 15px;
+
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 9px;
+
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.player-mode button:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.7);
+  transform: translateY(-2px);
+}
+
+/* Aktivno odabrana opcija */
+
+.player-mode button.active {
+  background: #dcefe2;
+  color: #123524;
+  border-color: #dcefe2;
+
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+
+.player-mode button.active:hover {
+  background: #c5e3cf;
+  border-color: #c5e3cf;
+}
+
+/* Unos gosta */
+
+.guest-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guest-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Gumb za brisanje */
+
+.remove-player {
+  flex-shrink: 0;
+
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
 
   border: none;
-  border-radius: 10px;
+  border-radius: 9px;
+
+  background: #f1f5f2;
+  color: #b83232;
+
+  font-size: 17px;
+  font-weight: bold;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.remove-player:hover {
+  background: #ffe0e0;
+  color: #8f1717;
+  transform: scale(1.08);
+}
+
+.remove-player:active {
+  transform: scale(0.95);
+}
+
+/* Gumb za pokretanje igre */
+
+.start-button {
+  width: 100%;
+  margin-top: 35px;
+  padding: 16px;
+
+  border: 2px solid white;
+  border-radius: 12px;
 
   background: white;
   color: #123524;
 
   font-size: 17px;
   font-weight: bold;
+  letter-spacing: 0.5px;
 
   cursor: pointer;
+  transition: all 0.2s ease;
 
-  transition: 0.2s;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
 .start-button:hover:not(:disabled) {
-  transform: translateY(-2px);
+  background: #c5e3cf;
+  border-color: #c5e3cf;
+  transform: translateY(-3px);
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.25);
+}
+
+.start-button:active:not(:disabled) {
+  transform: translateY(-1px);
 }
 
 .start-button:disabled {
-  opacity: 0.5;
-
+  opacity: 0.4;
   cursor: not-allowed;
+  box-shadow: none;
 }

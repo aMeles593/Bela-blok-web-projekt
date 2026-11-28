@@ -3,9 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { GamesService } from '../../../services/games';
 import { SocketService } from '../../../services/socket';
-
 interface GamePlayer {
-  id: number;
+  id: number | null;
   username: string;
 }
 
@@ -1274,28 +1273,51 @@ export class FourPlayer implements OnChanges {
     return player ? player.id : null;
   }
 
-  finishAllGames() {
+finishAllGames() {
+  if (this.completedParties.length === 0) {
+  alert('Nema završenih partija za spremanje.');
+  return;
+}
 
-    const gameData = {
-      targetScore: this.targetScore,
+if (!this.partyFinished && this.rounds.length > 0) {
+  alert('Prvo završite trenutnu partiju.');
+  return;
+}
+  const gameData = {
+    targetScore: this.targetScore,
 
-      players: this.players.map((player, index) => ({
-        id: player.id,
-        team: index < 2 ? 1 : 2
-      })),
+    // Prva dva igrača su Tim 1,
+    // a druga dva igrača su Tim 2.
+    players: this.players.map((player, index) => ({
+      id: player.id,
+      guestName: player.id === null ? player.username : null,
+      team: index < 2 ? 1 : 2
+    })),
 
-      parties: this.completedParties.map(party => ({
-        partyNumber: party.partyNumber,
-        team1Score: party.team1Score,
-        team2Score: party.team2Score,
-        winningTeam: party.winningTeam,
+    parties: this.completedParties.map(party => ({
+      partyNumber: party.partyNumber,
 
-        rounds: party.rounds.map((round: Round) => ({
+      team1Score: party.team1Score,
+      team2Score: party.team2Score,
+
+      winningTeam: party.winningTeam,
+
+      rounds: party.rounds.map((round: Round) => {
+
+        const caller = this.players.find(
+          player => player.username === round.caller
+        );
+
+        return {
           number: round.number,
 
-          callerId: this.getPlayerIdByUsername(
-            round.caller
-          ),
+          // Pozivatelj može biti registrirani igrač ili gost.
+          callerId: caller?.id ?? null,
+
+          callerGuestName:
+            caller?.id === null
+              ? caller.username
+              : null,
 
           trump: round.trump,
 
@@ -1317,46 +1339,62 @@ export class FourPlayer implements OnChanges {
               ? null
               : round.stigljaTeam + 1,
 
-          bids: round.bids.map(bid => ({
-            playerId: this.getPlayerIdByUsername(
-              bid.player
-            ),
-            points: Number(bid.points) || 0
-          }))
-        }))
-      }))
-    };
+          // Spremanje zvanja registriranih igrača i gostiju.
+          bids: round.bids.map(bid => {
 
-    console.log(
-      'Šaljem igru:',
-      JSON.stringify(gameData, null, 2)
-    );
+            const biddingPlayer = this.players.find(
+              player => player.username === bid.player
+            );
 
-    this.gamesService.saveGame(gameData).subscribe({
-      next: (response) => {
+            return {
+              playerId: biddingPlayer?.id ?? null,
 
-        console.log(
-          'Igra spremljena:',
-          response
-        );
+              guestName:
+                biddingPlayer?.id === null
+                  ? biddingPlayer.username
+                  : null,
 
-        this.router.navigate(['/']);
+              points: Number(bid.points) || 0
+            };
 
-      },
+          })
+        };
 
-      error: (error) => {
+      })
+    }))
+  };
 
-        console.error(
-          'Greška kod spremanja igre:',
-          error
-        );
+  console.log(
+    'Šaljem igru:',
+    JSON.stringify(gameData, null, 2)
+  );
 
-        alert(
-          'Greška kod spremanja igre.'
-        );
+  this.gamesService.saveGame(gameData).subscribe({
+    next: (response) => {
 
-      }
-    });
-  }
+      console.log(
+        'Igra spremljena:',
+        response
+      );
+
+      this.router.navigate(['/']);
+
+    },
+
+    error: (error) => {
+
+      console.error(
+        'Greška kod spremanja igre:',
+        error
+      );
+
+      alert(
+        'Greška kod spremanja igre.'
+      );
+
+    }
+  });
+}
+
 
 }

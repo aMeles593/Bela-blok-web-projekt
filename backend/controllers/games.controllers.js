@@ -1,7 +1,9 @@
+
 const pool = require('../db');
 
 const saveGame = async (req, res) => {
   const client = await pool.connect();
+  let transactionStarted = false;
 
   try {
     const {
@@ -25,6 +27,25 @@ const saveGame = async (req, res) => {
       });
     }
 
+    // Svaki igrač mora biti registrirani korisnik ili gost.
+    for (const player of players) {
+      const hasRegisteredId =
+        Number.isInteger(player.id) && player.id > 0;
+
+      const hasGuestName =
+        typeof player.guestName === 'string' &&
+        player.guestName.trim().length > 0;
+
+      if (
+        (!hasRegisteredId && !hasGuestName) ||
+        (hasRegisteredId && hasGuestName)
+      ) {
+        return res.status(400).json({
+          message: 'Neispravni podaci igrača.'
+        });
+      }
+    }
+
     const playerCount = players.length;
 
     // -------------------------------------------------
@@ -32,7 +53,6 @@ const saveGame = async (req, res) => {
     // -------------------------------------------------
 
     if (playerCount === 2) {
-
       for (const player of players) {
         if (![1, 2].includes(player.team)) {
           return res.status(400).json({
@@ -40,9 +60,7 @@ const saveGame = async (req, res) => {
           });
         }
       }
-
     } else if (playerCount === 3) {
-
       for (const player of players) {
         if (![1, 2, 3].includes(player.team)) {
           return res.status(400).json({
@@ -50,9 +68,7 @@ const saveGame = async (req, res) => {
           });
         }
       }
-
     } else {
-
       for (const player of players) {
         if (![1, 2].includes(player.team)) {
           return res.status(400).json({
@@ -60,10 +76,10 @@ const saveGame = async (req, res) => {
           });
         }
       }
-
     }
 
     await client.query('BEGIN');
+    transactionStarted = true;
 
     // -------------------------------------------------
     // 1. SPREMI IGRU
@@ -91,14 +107,7 @@ const saveGame = async (req, res) => {
         team3_party_wins,
         finished_at
       )
-      VALUES (
-        $1,
-        $2,
-        $3,
-        $4,
-        $5,
-        CURRENT_TIMESTAMP
-      )
+      VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
       RETURNING id
       `,
       [
@@ -117,23 +126,23 @@ const saveGame = async (req, res) => {
     // -------------------------------------------------
 
     for (const player of players) {
-
       await client.query(
         `
         INSERT INTO game_players (
           game_id,
           user_id,
+          guest_name,
           team
         )
-        VALUES ($1, $2, $3)
+        VALUES ($1, $2, $3, $4)
         `,
         [
           gameId,
-          player.id,
+          player.id ?? null,
+          player.guestName?.trim() || null,
           player.team
         ]
       );
-
     }
 
     // -------------------------------------------------
@@ -141,7 +150,6 @@ const saveGame = async (req, res) => {
     // -------------------------------------------------
 
     for (const party of parties) {
-
       const partyResult = await client.query(
         `
         INSERT INTO parties (
@@ -155,12 +163,7 @@ const saveGame = async (req, res) => {
           finished_at
         )
         VALUES (
-          $1,
-          $2,
-          $3,
-          $4,
-          $5,
-          $6,
+          $1, $2, $3, $4, $5, $6,
           CURRENT_TIMESTAMP,
           CURRENT_TIMESTAMP
         )
@@ -183,13 +186,13 @@ const saveGame = async (req, res) => {
       // -------------------------------------------------
 
       for (const round of party.rounds || []) {
-
         const roundResult = await client.query(
           `
           INSERT INTO rounds (
             party_id,
             round_number,
             caller_user_id,
+            caller_guest_name,
             trump,
 
             team1_points,
@@ -209,26 +212,11 @@ const saveGame = async (req, res) => {
             stiglja_team
           )
           VALUES (
-            $1,
-            $2,
-            $3,
-            $4,
-
-            $5,
-            $6,
-            $7,
-
-            $8,
-            $9,
-            $10,
-
-            $11,
-            $12,
-            $13,
-
-            $14,
-            $15,
-            $16
+            $1, $2, $3, $4, $5,
+            $6, $7, $8,
+            $9, $10, $11,
+            $12, $13, $14,
+            $15, $16, $17
           )
           RETURNING id
           `,
@@ -236,6 +224,7 @@ const saveGame = async (req, res) => {
             partyId,
             round.number,
             round.callerId ?? null,
+            round.callerGuestName?.trim() || null,
             round.trump,
 
             round.team1Points ?? 0,
@@ -266,34 +255,31 @@ const saveGame = async (req, res) => {
           Array.isArray(round.bids) &&
           round.bids.length > 0
         ) {
-
           for (const bid of round.bids) {
-
             await client.query(
               `
               INSERT INTO round_bids (
                 round_id,
                 user_id,
+                guest_name,
                 points
               )
-              VALUES ($1, $2, $3)
+              VALUES ($1, $2, $3, $4)
               `,
               [
                 roundId,
-                bid.playerId,
+                bid.playerId ?? null,
+                bid.guestName?.trim() || null,
                 bid.points
               ]
             );
-
           }
-
         }
-
       }
-
     }
 
     await client.query('COMMIT');
+    transactionStarted = false;
 
     res.status(201).json({
       message: 'Igra je uspješno spremljena.',
@@ -301,8 +287,9 @@ const saveGame = async (req, res) => {
     });
 
   } catch (error) {
-
-    await client.query('ROLLBACK');
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
 
     console.error(
       'Greška kod spremanja igre:',
@@ -314,9 +301,7 @@ const saveGame = async (req, res) => {
     });
 
   } finally {
-
     client.release();
-
   }
 };
 
@@ -326,9 +311,7 @@ const saveGame = async (req, res) => {
 // =====================================================
 
 const getGames = async (req, res) => {
-
   try {
-
     const result = await pool.query(`
       SELECT
         g.id,
@@ -344,7 +327,7 @@ const getGames = async (req, res) => {
         COUNT(DISTINCT p.id) AS party_count,
 
         STRING_AGG(
-          u.username,
+          COALESCE(u.username, gp.guest_name),
           ', ' ORDER BY gp.team, gp.id
         ) AS players
 
@@ -375,7 +358,6 @@ const getGames = async (req, res) => {
     res.json(result.rows);
 
   } catch (error) {
-
     console.error(
       'Greška kod dohvaćanja igara:',
       error
@@ -384,9 +366,7 @@ const getGames = async (req, res) => {
     res.status(500).json({
       message: 'Greška kod dohvaćanja igara.'
     });
-
   }
-
 };
 
 
