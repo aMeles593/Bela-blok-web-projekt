@@ -87,10 +87,7 @@
 
   text-align: center;
 
-  /*
-   * Malo podižemo sadržaj prema gore
-   */
-  transform: translateY(-35px);
+  transform: translateY(0);
 }
 
 
@@ -306,12 +303,12 @@ h1 {
     gap: 10px;
   }
 
+.content {
+  padding: 0 20px;
+  box-sizing: border-box;
 
-  .content {
-    padding: 0 20px;
-
-    transform: translateY(-20px);
-  }
+  transform: translateY(50px);
+}
 
 
   h1 {
@@ -511,4 +508,15 @@ h1 {
 .quote-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+
+  .home {
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding-top: 100px;
+    padding-bottom: 30px;
+  }
+
 }
